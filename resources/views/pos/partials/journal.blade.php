@@ -32,7 +32,7 @@
           <i class="fa-solid fa-bag-shopping text-xl text-slate-300"></i>
         </div>
         <div class="text-sm font-bold text-slate-700">No items in cart</div>
-        <p class="text-xs text-slate-400 mt-1 max-w-[220px]">Scan a barcode or click any product tile to start a sale.</p>
+        <p class="text-xs text-slate-400 mt-1 max-w-[220px]">Enter a PLU code or click any product tile to start a sale.</p>
       </div>
     @else
       @foreach ($lineItems as $index => $line)

@@ -9,11 +9,11 @@
       <div class="relative flex-1">
         <i class="fa-solid fa-barcode text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2 text-sm"></i>
         <input type="text" name="code" id="scanInput" data-keep-focus autofocus autocomplete="off" maxlength="40" inputmode="text"
-          placeholder="Scan barcode or enter SKU..."
+          placeholder="Enter PLU code..." aria-label="PLU code"
           class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl font-mono text-sm bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20" />
       </div>
       <button type="submit" class="shrink-0 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold tracking-wide cursor-pointer">
-        SCAN
+        SEARCH
       </button>
     </form>
 
