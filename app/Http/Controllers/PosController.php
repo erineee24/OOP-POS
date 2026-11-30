@@ -7,6 +7,7 @@ use App\Domain\Payment\PaymentMethodFactory;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\StaffShift;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\Toast;
@@ -16,6 +17,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 /** The register screen. It only gathers data for the view; the rules live in Cart / SaleService. */
@@ -116,6 +118,24 @@ class PosController extends Controller
         }
 
         if ($candidate->id !== $previous->id) {
+            if (Schema::hasTable('staff_shifts')) {
+                if ($previous->activeShift) {
+                    $previous->activeShift->update([
+                        'clocked_out_at' => now(),
+                        'notes' => 'Auto-closed on operator switch',
+                    ]);
+                }
+
+                if (!$candidate->activeShift) {
+                    StaffShift::create([
+                        'user_id' => $candidate->id,
+                        'register_no' => config('pos.register_name', 'REGISTER #01'),
+                        'opening_cash' => 0,
+                        'clocked_in_at' => now(),
+                    ]);
+                }
+            }
+
             Auth::login($candidate);
             $request->session()->regenerate();
             $audit->record(
