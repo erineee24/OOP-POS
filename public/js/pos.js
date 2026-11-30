@@ -1,19 +1,11 @@
 /*
  * Browser-side behaviour for the POS. All data and business rules live in PHP.
- *
- * WHY THIS FILE EXISTS (the "buttons send me back to the top" fix)
- * Every register button is a normal form post that the server answers with a redirect.
- * A normal post reloads the whole page, so the browser jumps back to the top and the
- * receipt tape / key pad lose their scroll position. Here every form submit and link
- * click is sent in the background (fetch); we then swap ONLY the content inside
- * #app-root and put the scroll positions back exactly where they were.
- * If JavaScript is off, everything still works as plain page loads.
  */
 (function () {
   'use strict';
 
   var ROOT_ID = 'app-root';
-  var queue = Promise.resolve();      // clicks are handled strictly one after another, none are dropped
+  var queue = Promise.resolve();
   var currentUrl = location.href;
 
   // ---------- Scanner-style beeps (Web Audio, no files needed) ----------
@@ -40,7 +32,7 @@
     } catch (e) { /* audio blocked by the browser — ignore */ }
   }
 
-  // ---------- Live clock (the element is looked up each tick because #app-root gets swapped) ----------
+  // ---------- Live clock ----------
   function tick() {
     var clock = document.getElementById('liveClock');
     if (clock) {
@@ -48,21 +40,74 @@
     }
   }
 
+  // ---------- Show a high-visibility toast (works even if #toastContainer is missing) ----------
+  function showToast(msg, type) {
+    var container = document.getElementById('toastContainer');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toastContainer';
+      document.body.appendChild(container);
+    }
+    container.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none no-print';
+
+    var isErr = type === 'error';
+    var toast = document.createElement('div');
+    toast.setAttribute('data-custom-toast', '');
+    toast.className = 'pointer-events-auto flex items-center gap-3 px-6 py-4 rounded-2xl border-2 shadow-2xl font-sans text-sm font-extrabold transition-all duration-200 transform ' +
+      (isErr ? 'bg-rose-950 text-white border-rose-500' : 'bg-emerald-600 text-white border-emerald-200');
+    toast.innerHTML = '<i class="fa-solid ' + (isErr ? 'fa-circle-xmark text-rose-300' : 'fa-circle-check text-white') + ' text-xl"></i><span>' + msg + '</span>';
+    container.appendChild(toast);
+    playBeep(isErr ? 'error' : 'scan');
+
+    setTimeout(function () {
+      toast.classList.add('opacity-0', '-translate-y-2');
+      setTimeout(function () { toast.remove(); }, 250);
+    }, 4500);
+  }
+
   // ---------- Things to do after every render (first load and every swap) ----------
   function afterRender() {
     tick();
+
+    // Position toast container at top-center above all modals - cath
+    var container = document.getElementById('toastContainer');
+    if (container) {
+      container.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none no-print';
+    }
+
+    // Keep checkout modal open while tapping numpad/bills, clean up once cart empties after checkout -cath
+    var wasCheckoutOpen = sessionStorage.getItem('pos_checkout_open') === '1';
+    var checkoutModal = document.getElementById('checkoutModal');
+
+    if (checkoutModal && wasCheckoutOpen) {
+      checkoutModal.classList.remove('hidden');
+      checkoutModal.classList.add('flex');
+    } else if (!checkoutModal) {
+      sessionStorage.removeItem('pos_checkout_open');
+    }
+
+    // Fire Sale Complete notification whenever checkout just succeeded -cath
+    var justCompleted = sessionStorage.getItem('pos_just_completed') === '1';
+    var params = new URLSearchParams(location.search);
+    if (justCompleted || (params.has('receipt') && !checkoutModal)) {
+      sessionStorage.removeItem('pos_just_completed');
+      var lastBanner = document.getElementById('lastItemBanner');
+      var summary = lastBanner ? lastBanner.textContent.replace(/\s+/g, ' ').trim() : 'Sale Complete! Transaction recorded.';
+      showToast(summary, 'scan');
+    }
+
     document.querySelectorAll('#toastContainer [data-beep]').forEach(function (el) {
       playBeep(el.getAttribute('data-beep'));
     });
     document.querySelectorAll('#toastContainer [data-toast]').forEach(function (toast) {
       setTimeout(function () {
-        toast.classList.add('opacity-0', 'translate-y-2');
-        setTimeout(function () { toast.remove(); }, 220);
-      }, 2500);
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(function () { toast.remove(); }, 250);
+      }, 4500);
     });
   }
 
-  // ---------- Remember / restore scroll positions and focus ----------
+  // ---------- Remember / restore scroll positions and focus ---------- cath
   function snapshot() {
     var snap = { y: window.scrollY, path: location.pathname, inner: {}, focusId: null, selStart: null, selEnd: null };
     document.querySelectorAll('[data-scroll-key]').forEach(function (el) {
@@ -87,7 +132,7 @@
       el.scrollLeft = before.left;
       var grew = el.hasAttribute('data-scroll-bottom-on-grow') &&
                  Number(el.getAttribute('data-lines')) > Number(before.lines);
-      el.scrollTop = grew ? el.scrollHeight : before.top;   // new line added -> show it, otherwise stay put
+      el.scrollTop = grew ? el.scrollHeight : before.top;
     });
 
     if (snap.focusId) {
@@ -123,7 +168,7 @@
         var doc = new DOMParser().parseFromString(r.html, 'text/html');
         var fresh = doc.getElementById(ROOT_ID);
         var root = document.getElementById(ROOT_ID);
-        if (!fresh || !root) { throw new Error('no app root'); }   // e.g. error page or login page
+        if (!fresh || !root) { throw new Error('no app root'); }
 
         root.innerHTML = fresh.innerHTML;
         document.title = doc.title;
@@ -136,11 +181,10 @@
         currentUrl = r.url;
 
         var samePage = new URL(r.url).pathname === snap.path;
-        restore(snap, samePage);          // same page: stay where you were. New page: start at the top.
+        restore(snap, samePage);
         afterRender();
       })
       .catch(function () {
-        // Anything unexpected (expired session, server error page, ...): fall back to a normal page load.
         if (options.method === 'GET') { window.location.href = url; } else { window.location.reload(); }
       });
   }
@@ -174,6 +218,11 @@
     if (!sameOrigin(action)) { return; }
     e.preventDefault();
 
+    // Flag when the user submits the final checkout form
+    if (action.indexOf('/checkout') !== -1) {
+      sessionStorage.setItem('pos_just_completed', '1');
+    }
+
     var data;
     try { data = new FormData(form, submitter); } catch (err) { data = new FormData(form); }
     if (submitter && submitter.name && !data.has(submitter.name)) { data.append(submitter.name, submitter.value); }
@@ -190,7 +239,6 @@
     }
   });
 
-  // A checkbox / select marked data-autosubmit submits its form as soon as it changes.
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el && el.hasAttribute && el.hasAttribute('data-autosubmit') && el.form) {
@@ -218,7 +266,6 @@
     enqueue(link.href, { method: 'GET', push: true });
   });
 
-  // Browser back / forward
   window.addEventListener('popstate', function () {
     if (location.href !== currentUrl) {
       currentUrl = location.href;
@@ -226,24 +273,29 @@
     }
   });
 
-  // ---------- Keyboard: Esc closes a pop-up, Enter = "Next customer" on the receipt ----------
+  // ---------- Keyboard: Esc = Close, Enter = Next Customer, P = Print Receipt ----------
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       var close = document.querySelector('[data-modal] [data-modal-close]');
       if (close) { close.click(); }
-    } else if (e.key === 'Enter' && document.querySelector('[data-receipt]')) {
+    } else if (document.querySelector('[data-receipt]')) {
       var tag = (document.activeElement && document.activeElement.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') { return; }
-      e.preventDefault();
-      var next = document.querySelector('[data-next-customer]');
-      if (next) { next.click(); }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var next = document.querySelector('[data-next-customer]');
+        if (next) { next.click(); }
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        window.print();
+      }
     }
   });
 
   setInterval(tick, 1000);
   afterRender();
 
-  // Only on a real page load: show the newest receipt line. (After a swap, restore() decides instead.)
   document.querySelectorAll('[data-scroll-bottom-on-grow]').forEach(function (el) {
     el.scrollTop = el.scrollHeight;
   });
