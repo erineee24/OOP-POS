@@ -33,7 +33,7 @@
   <div class="bg-white border border-slate-300 rounded-xl overflow-x-auto">
     <table class="w-full text-left text-sm">
       <thead class="bg-slate-900 text-white text-[11px] font-mono uppercase tracking-wider">
-        <tr><th class="py-2.5 px-3">SKU</th><th class="px-3">Product</th><th class="px-3">Category</th><th class="px-3">Price</th><th class="px-3">On hand</th><th class="px-3">Status</th>@can('restock')<th class="px-3 text-right">Replenish</th>@endcan</tr>
+        <tr><th class="py-2.5 px-3">SKU</th><th class="px-3">Product</th><th class="px-3">Category</th><th class="px-3">Price</th><th class="px-3">On hand</th><th class="px-3">Status</th>@can('restock')<th class="px-3 text-right">Add Items</th>@endcan</tr>
       </thead>
       <tbody class="divide-y divide-slate-200">
         @forelse ($products as $p)
@@ -47,13 +47,21 @@
             <td class="px-3"><span class="px-2 py-0.5 rounded text-xs font-bold {{ ['out' => 'bg-rose-100 text-rose-800', 'low' => 'bg-amber-100 text-amber-900', 'ok' => 'bg-emerald-100 text-emerald-800'][$s] }}">{{ ['out' => 'Out of Stock', 'low' => 'Low Stock', 'ok' => 'In Stock'][$s] }}</span></td>
             @can('restock')
             <td class="px-3 text-right">
-              <div class="inline-flex items-center gap-1.5">
-                <form method="post" action="{{ route('inventory.restock', $p) }}">@csrf
-                  <button name="amount" value="10" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">+10 Restock</button></form>
-                <form method="post" action="{{ route('inventory.restock', $p) }}" class="flex items-center border border-slate-300 rounded overflow-hidden">@csrf
-                  <input type="number" name="amount" min="1" max="999" placeholder="Qty" required class="w-16 px-2 py-1 text-xs font-mono focus:outline-none" />
-                  <button class="px-2 py-1 bg-slate-200 hover:bg-emerald-600 hover:text-white text-xs font-bold cursor-pointer">Add</button></form>
-              </div>
+              <form method="post" action="{{ route('inventory.restock', $p) }}" class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                @csrf
+                <div class="inline-flex items-center gap-1">
+                  @foreach ([5, 10, 25] as $preset)
+                    <button type="button" data-qty-set="{{ $preset }}" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-mono font-bold cursor-pointer">+{{ $preset }}</button>
+                  @endforeach
+                </div>
+                <div class="inline-flex items-center border-2 border-slate-800 rounded-lg overflow-hidden bg-white">
+                  <button type="button" data-qty-step="-1" aria-label="Fewer" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 font-extrabold text-slate-800 cursor-pointer">−</button>
+                  <input type="number" name="amount" value="1" min="1" max="{{ \App\Services\InventoryService::MAX_RESTOCK }}" step="1" required inputmode="numeric" aria-label="Quantity to add"
+                    class="w-14 h-7 text-center text-sm font-mono font-extrabold focus:outline-none" />
+                  <button type="button" data-qty-step="1" aria-label="More" class="w-7 h-7 bg-slate-200 hover:bg-slate-300 font-extrabold text-slate-800 cursor-pointer">+</button>
+                </div>
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i>ADD ITEMS</button>
+              </form>
             </td>
             @endcan
           </tr>

@@ -273,6 +273,29 @@
     }
   });
 
+  // ---------- Quantity stepper on the Inventory page: - / + buttons and +5 / +10 / +25 presets ----------
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-qty-step], [data-qty-set]');
+    if (!btn) { return; }
+    var form = btn.closest('form');
+    var input = form && form.querySelector('input[name="amount"]');
+    if (!input) { return; }
+    e.preventDefault();
+
+    var min = Number(input.min) || 1;
+    var max = Number(input.max) || 999;
+    var current = parseInt(input.value, 10);
+    if (isNaN(current)) { current = min; }
+
+    var next;
+    if (btn.hasAttribute('data-qty-set')) {
+      next = current + Number(btn.getAttribute('data-qty-set'));   // presets ADD to what is typed
+    } else {
+      next = current + Number(btn.getAttribute('data-qty-step'));
+    }
+    input.value = Math.max(min, Math.min(max, next));
+  });
+
   // ---------- Keyboard: Esc = Close, Enter = Next Customer, P = Print Receipt ----------
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {

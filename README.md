@@ -41,7 +41,7 @@ This folder contains **only the project's own files** (it is laid over a fresh L
 | Role | Sign in with | Can do |
 |---|---|---|
 | Admin | `admin@crc.test` or ID `10001` | everything |
-| Cashier | `reyes@crc.test` or ID `88412` | register, view products/inventory, own sales |
+| Cashier | `reyes@crc.test` or ID `88412` | register, view products, add stock in Inventory, own sales |
 | Cashier | `santos@crc.test` or ID `88413` | same (use it to try *Change Operator*) |
 
 ## Modules (≥ 5 excluding authentication)

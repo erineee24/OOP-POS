@@ -27,7 +27,6 @@ class AccessControlTest extends TestCase
         $this->actingAs($cashier)->get('/users')->assertForbidden();
         $this->actingAs($cashier)->get('/reports/sales')->assertForbidden();
         $this->actingAs($cashier)->get('/audit-logs')->assertForbidden();
-        $this->actingAs($cashier)->post('/inventory/restock-low')->assertForbidden();
     }
 
     public function test_admin_can_reach_every_module(): void
@@ -77,5 +76,28 @@ class AccessControlTest extends TestCase
 
         $this->actingAs($a)->get(route('sales.show', $sale))->assertOk();
         $this->actingAs($b)->get(route('sales.show', $sale))->assertForbidden();
+    }
+
+    public function test_cashier_can_add_stock_with_a_chosen_quantity(): void
+    {
+        $cashier = $this->makeUser(Role::Cashier);
+        $product = $this->makeProduct(stock: 4);
+
+        $this->actingAs($cashier)->post(route('inventory.restock', $product), ['amount' => 7])->assertRedirect();
+
+        $this->assertSame(11, $product->fresh()->stock);
+        $this->assertDatabaseHas('stock_movements', ['product_id' => $product->id, 'type' => 'restock', 'quantity' => 7, 'user_id' => $cashier->id]);
+    }
+
+    public function test_add_stock_rejects_zero_negative_and_huge_quantities(): void
+    {
+        $cashier = $this->makeUser(Role::Cashier);
+        $product = $this->makeProduct(stock: 4);
+
+        foreach ([0, -5, 1000] as $bad) {
+            $this->actingAs($cashier)->post(route('inventory.restock', $product), ['amount' => $bad]);
+        }
+
+        $this->assertSame(4, $product->fresh()->stock);
     }
 }

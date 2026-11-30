@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
-/** Stock levels (everyone can look) and restocking (admins only). */
+/** Stock levels and adding stock (admins and cashiers). Every addition is logged as a StockMovement + audit entry. */
 class InventoryController extends Controller
 {
     public function index(Request $request): View

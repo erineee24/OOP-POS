@@ -25,7 +25,9 @@ class AppServiceProvider extends ServiceProvider
         // Gates for things that are not tied to one model (Policies cover the rest).
         Gate::define('view-reports', fn (User $u) => $u->isAdmin());
         Gate::define('view-audit', fn (User $u) => $u->isAdmin());
-        Gate::define('restock', fn (User $u) => $u->isAdmin());
+        // Receiving stock is a floor task: both admins and cashiers may add items (every change is logged).
+        // Price/catalog edits, voids, reports, audit and users stay admin-only.
+        Gate::define('restock', fn (User $u) => $u->is_active);
         Gate::define('manage-profile', fn (User $u) => true);
 
         // @peso($amount) in Blade views
