@@ -11,6 +11,8 @@
 <body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen selection:bg-emerald-100 selection:text-emerald-950">
 @php
   $me = auth()->user();
+  $myShift = $me->activeShift;
+  $onShiftCount = \App\Models\StaffShift::whereNull('clocked_out_at')->count();
   $toasts = session()->pull('toasts', []);
   $navLink = fn (bool $active) => 'shrink-0 px-3 py-2 text-xs sm:text-sm font-bold rounded-t-lg border-b-4 transition '
       . ($active ? 'border-emerald-500 text-white bg-slate-900' : 'border-transparent text-slate-300 hover:text-white hover:bg-slate-700/60');
@@ -46,6 +48,28 @@
           <span class="text-slate-600">|</span>
           <span class="font-bold text-emerald-400">{{ strtoupper($me->role->value) }}</span>
         </div>
+
+        <!-- Quick Self Shift Clock-In / Clock-Out -->
+        @if ($myShift)
+          <form method="post" action="{{ route('users.clock-out', $me) }}" data-confirm="End your current shift?">
+            @csrf
+            <button type="submit" title="On shift since {{ $myShift->clocked_in_at->format('h:i A') }}"
+              class="px-2.5 py-2 rounded-lg bg-emerald-600/20 hover:bg-rose-600 text-emerald-300 hover:text-white border border-emerald-500/40 hover:border-rose-500 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="hidden sm:inline">On Shift ({{ $myShift->clocked_in_at->format('h:i A') }})</span>
+            </button>
+          </form>
+        @else
+          <form method="post" action="{{ route('users.clock-in', $me) }}">
+            @csrf
+            <button type="submit"
+              class="px-2.5 py-2 rounded-lg bg-amber-500/20 hover:bg-emerald-600 text-amber-300 hover:text-white border border-amber-500/40 hover:border-emerald-500 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition">
+              <i class="fa-solid fa-clock"></i>
+              <span class="hidden sm:inline">Clock In</span>
+            </button>
+          </form>
+        @endif
+
         <a href="{{ request()->fullUrlWithQuery(['modal' => 'operator']) }}" id="changeOperatorBtn"
            class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs border border-slate-300 flex items-center gap-1.5">
           <i class="fa-solid fa-user-gear text-emerald-600"></i><span class="hidden sm:inline">Change Operator</span>
@@ -82,8 +106,14 @@
           <a href="{{ route('audit.index') }}" class="{{ $navLink(request()->routeIs('audit.*')) }}"><i class="fa-solid fa-shield-halved mr-1.5"></i>Audit Trail</a>
         @endcan
         @can('viewAny', \App\Models\User::class)
-          <a href="{{ route('users.index') }}" class="{{ $navLink(request()->routeIs('users.*')) }}"><i class="fa-solid fa-users mr-1.5"></i>Users</a>
+          <a href="{{ route('users.index') }}" class="{{ $navLink(request()->routeIs('users.*')) }}">
+            <i class="fa-solid fa-users mr-1.5"></i>Users
+            @if ($onShiftCount > 0)<span class="ml-1 bg-emerald-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">{{ $onShiftCount }} ON</span>@endif
+          </a>
         @endcan
+        <a href="{{ route('shifts.logs') }}" class="{{ $navLink(request()->routeIs('shifts.*')) }}">
+          <i class="fa-solid fa-business-time mr-1.5"></i>Shift Logs
+        </a>
       </div>
     </nav>
   </header>
