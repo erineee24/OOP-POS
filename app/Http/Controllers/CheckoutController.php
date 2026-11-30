@@ -30,7 +30,7 @@ class CheckoutController extends Controller
         $cart->clear();
         $cart->setLast("COMPLETED {$sale->txn_no} — CHANGE DUE: " . Money::format($change), Money::format($sale->total));
         $store->save($cart);
-        Toast::add('', 'scan', 'scan');
+        Toast::add("SALE COMPLETED ({$sale->txn_no}) — CHANGE: " . Money::format($change), 'scan', 'scan');
 
         return redirect()->route('pos.index', ['receipt' => $sale->id]);
     }
