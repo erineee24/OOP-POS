@@ -40,8 +40,10 @@ trait MakesPosData
             'is_active' => true,
         ]);
         $product->save();
-        $product->increaseStock($stock);   // stock is not mass-assignable on purpose
-        $product->save();
+        if ($stock > 0) {                  // increaseStock() refuses 0, and a new product already starts at 0
+            $product->increaseStock($stock);   // stock is not mass-assignable on purpose
+            $product->save();
+        }
 
         return $product;
     }
