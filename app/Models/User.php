@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -28,6 +29,16 @@ class User extends Authenticatable
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);
+    }
+
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(StaffShift::class);
+    }
+
+    public function activeShift(): HasOne
+    {
+        return $this->hasOne(StaffShift::class)->whereNull('clocked_out_at')->latestOfMany('clocked_in_at');
     }
 
     public function isAdmin(): bool
