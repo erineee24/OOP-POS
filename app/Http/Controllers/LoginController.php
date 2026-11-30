@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StaffShift;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -31,14 +33,34 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate();
-        $audit->record('auth.login', Auth::user()->name . ' signed in');
+        $user = Auth::user();
+
+        if ($user && Schema::hasTable('staff_shifts') && !$user->activeShift) {
+            StaffShift::create([
+                'user_id' => $user->id,
+                'register_no' => config('pos.register_name', 'REGISTER #01'),
+                'opening_cash' => 0,
+                'clocked_in_at' => now(),
+            ]);
+        }
+
+        $audit->record('auth.login', $user->name . ' signed in');
 
         return redirect()->intended(route('pos.index'));
     }
 
     public function destroy(Request $request, AuditLogger $audit): RedirectResponse
     {
-        $audit->record('auth.logout', $request->user()->name . ' signed out');
+        $user = $request->user();
+
+        if ($user && Schema::hasTable('staff_shifts') && $user->activeShift) {
+            $user->activeShift->update([
+                'clocked_out_at' => now(),
+                'notes' => 'Auto-closed on sign out',
+            ]);
+        }
+
+        $audit->record('auth.logout', $user->name . ' signed out');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
