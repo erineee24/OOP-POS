@@ -12,6 +12,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserShiftController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos/operator', [PosController::class, 'switchOperator'])->name('pos.operator');
     Route::post('/pos/checkout', [CheckoutController::class, 'store'])->name('pos.checkout');
+    Route::get('/pos/checkout', fn () => redirect()->route('pos.index'));
 
     Route::prefix('pos/cart')->name('pos.cart.')->controller(CartController::class)->group(function () {
         Route::post('scan', 'scan')->name('scan');
@@ -50,8 +52,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     });
 
     // ----- Master data -----
-    Route::resource('products', ProductController::class)->except('show');           // read: all, write: admin
-    Route::resource('categories', CategoryController::class)->except(['create', 'show']);   // admin
+    Route::resource('products', ProductController::class)->except('show');
+    Route::resource('categories', CategoryController::class)->except(['create', 'show']);
 
     // ----- Inventory -----
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
@@ -67,6 +69,11 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     // ----- Reports & audit trail (Admin) -----
     Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show')->where('report', 'sales|inventory');
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
+
+    // ----- Staff Shift Clock-In / Clock-Out & Logs -----
+    Route::get('/shift-logs', [UserShiftController::class, 'logs'])->name('shifts.logs');
+    Route::post('/users/{user}/clock-in', [UserShiftController::class, 'clockIn'])->name('users.clock-in')->whereNumber('user');
+    Route::post('/users/{user}/clock-out', [UserShiftController::class, 'clockOut'])->name('users.clock-out')->whereNumber('user');
 
     // ----- User management (Admin) -----
     Route::resource('users', UserController::class)->except(['show', 'destroy']);
